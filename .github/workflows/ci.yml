@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Backend dependencies
+        run: npm --prefix Backend ci
+
+      - name: Install Frontend dependencies
+        run: npm --prefix Frontend ci
+
+      - name: Lint Backend & Frontend
+        run: npm run lint
+
+      - name: Type-check Backend & Frontend
+        run: npm run typecheck
+
+      - name: Run automated tests
+        run: npm run test
+
+      - name: Build Backend & Frontend
+        run: npm run build
