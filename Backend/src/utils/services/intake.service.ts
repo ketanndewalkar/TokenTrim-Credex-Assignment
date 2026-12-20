@@ -169,6 +169,56 @@ export function validateAndNormalizeIntakeOutput(
   return llmIntakeOutputSchema.parse(parsed);
 }
 
+// call Google AI Studio Gemini API (e.g. gemini-3.8-flash) with JSON mode
+async function invokeGoogleAiStudio(
+  description: string,
+  signal: AbortSignal
+): Promise<string> {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    env.geminiModel
+  )}:generateContent`;
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": env.geminiApiKey,
+    },
+    body: JSON.stringify({
+      systemInstruction: {
+        parts: [{ text: buildIntakeSystemPrompt() }],
+      },
+      contents: [
+        {
+          role: "user",
+          parts: [{ text: description }],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens: 900,
+        responseMimeType: "application/json",
+      },
+    }),
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP_${response.status}`);
+  }
+
+  const payload = (await response.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
+  };
+  const content = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!content) {
+    throw new Error("EMPTY_RESPONSE");
+  }
+  return content;
+}
+
 async function invokeOllamaWithLangChain(
   description: string,
   signal: AbortSignal
@@ -236,9 +286,19 @@ async function invokeRemoteOpenAiCompatible(
 export async function parsePlainEnglishWorkload(
   description: string
 ): Promise<IntakeParseResult> {
-  const useOllama = env.llmProvider === "ollama";
+  const provider = env.llmProvider;
+  const isOllama = provider === "ollama";
+  const isGemini = provider === "gemini";
 
-  if (!useOllama && !env.llmApiKey) {
+  if (isGemini && !env.geminiApiKey) {
+    return {
+      usedAi: false,
+      fallbackReason:
+        "GEMINI_API_KEY is not set on this server. Please use the manual workload builder below.",
+    };
+  }
+
+  if (!isOllama && !isGemini && !env.llmApiKey) {
     return {
       usedAi: false,
       fallbackReason:
@@ -246,8 +306,8 @@ export async function parsePlainEnglishWorkload(
     };
   }
 
-  // Enforce hard daily spend cap for remote paid API calls
-  if (!useOllama) {
+  // Enforce hard daily spend cap for remote paid API calls (Gemini / OpenAI)
+  if (!isOllama) {
     const today = getTodayUtcKey();
     const spentToday = await getDailySpendUsd(today);
     if (spentToday >= env.llmDailySpendCapUsd) {
@@ -265,15 +325,28 @@ export async function parsePlainEnglishWorkload(
   const timer = setTimeout(() => controller.abort(), env.llmTimeoutMs);
 
   try {
-    const rawContent = useOllama
-      ? await invokeOllamaWithLangChain(description, controller.signal)
-      : await invokeRemoteOpenAiCompatible(description, controller.signal);
+    let rawContent: string;
+    if (isGemini) {
+      rawContent = await invokeGoogleAiStudio(description, controller.signal);
+    } else if (isOllama) {
+      rawContent = await invokeOllamaWithLangChain(description, controller.signal);
+    } else {
+      rawContent = await invokeRemoteOpenAiCompatible(description, controller.signal);
+    }
 
     const validated = validateAndNormalizeIntakeOutput(rawContent);
     return {
       usedAi: true,
-      provider: useOllama ? "ollama-langchain" : "openai-compatible",
-      model: useOllama ? env.ollamaModel : env.llmModel,
+      provider: isGemini
+        ? "google-ai-studio"
+        : isOllama
+          ? "ollama-langchain"
+          : "openai-compatible",
+      model: isGemini
+        ? env.geminiModel
+        : isOllama
+          ? env.ollamaModel
+          : env.llmModel,
       data: validated,
     };
   } catch (err) {
@@ -287,7 +360,10 @@ export async function parsePlainEnglishWorkload(
           "AI intake timed out. Switched to manual workload builder.",
       };
     }
-    if (useOllama && (message.includes("ECONNREFUSED") || message.includes("fetch failed"))) {
+    if (
+      isOllama &&
+      (message.includes("ECONNREFUSED") || message.includes("fetch failed"))
+    ) {
       return {
         usedAi: false,
         fallbackReason: `Could not connect to local Ollama (${env.ollamaBaseUrl}). Ensure Ollama is running with ${env.ollamaModel}, or use the manual builder below.`,

@@ -9,13 +9,20 @@ export const env = {
   publicAppUrl: process.env.PUBLIC_APP_URL ?? "http://localhost:5173",
   databaseUrl: process.env.DATABASE_URL ?? "",
 
-  // LLM Provider: "ollama" (local LangChain ChatOllama) or "openai" (remote OpenAI-compatible)
-  llmProvider: (process.env.LLM_PROVIDER ?? "ollama").toLowerCase(),
+  // LLM Provider: "gemini" (Google AI Studio), "ollama" (local LangChain), or "openai"
+  llmProvider: (process.env.LLM_PROVIDER ?? "gemini").toLowerCase(),
+
+  // Google AI Studio (Gemini)
+  geminiApiKey: process.env.GEMINI_API_KEY ?? "",
+  geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
+
+  // Local Ollama via LangChain
   ollamaBaseUrl: (
     process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434"
   ).replace(/\/+$/, ""),
   ollamaModel: process.env.OLLAMA_MODEL ?? "qwen3.5:4b",
 
+  // OpenAI-compatible remote fallback
   llmApiKey: process.env.LLM_API_KEY ?? "",
   llmBaseUrl: (process.env.LLM_BASE_URL ?? "https://api.openai.com/v1").replace(
     /\/+$/,
