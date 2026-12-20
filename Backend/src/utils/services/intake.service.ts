@@ -30,35 +30,51 @@ async function getDailySpendUsd(dateKey: string): Promise<number> {
   if (!prisma) {
     return inMemoryDailySpend.get(dateKey) ?? 0;
   }
-  const row = await prisma.llmDailySpend.findUnique({
-    where: { spendDate: dateKey },
-    select: { usdSpent: true },
-  });
-  return row?.usdSpent ?? 0;
+  try {
+    const row = await prisma.llmDailySpend.findUnique({
+      where: { spendDate: dateKey },
+      select: { usdSpent: true },
+    });
+    return row?.usdSpent ?? 0;
+  } catch (err) {
+    console.warn(
+      "[intake] DB read failed, using in-memory spend cap:",
+      err instanceof Error ? err.message : err
+    );
+    return inMemoryDailySpend.get(dateKey) ?? 0;
+  }
 }
 
 async function recordDailySpendUsd(
   dateKey: string,
   amountUsd: number
 ): Promise<void> {
+  const current = inMemoryDailySpend.get(dateKey) ?? 0;
+  inMemoryDailySpend.set(dateKey, current + amountUsd);
+
   const prisma = getPrisma();
   if (!prisma) {
-    const current = inMemoryDailySpend.get(dateKey) ?? 0;
-    inMemoryDailySpend.set(dateKey, current + amountUsd);
     return;
   }
-  await prisma.llmDailySpend.upsert({
-    where: { spendDate: dateKey },
-    create: {
-      spendDate: dateKey,
-      usdSpent: amountUsd,
-      requestCount: 1,
-    },
-    update: {
-      usdSpent: { increment: amountUsd },
-      requestCount: { increment: 1 },
-    },
-  });
+  try {
+    await prisma.llmDailySpend.upsert({
+      where: { spendDate: dateKey },
+      create: {
+        spendDate: dateKey,
+        usdSpent: amountUsd,
+        requestCount: 1,
+      },
+      update: {
+        usdSpent: { increment: amountUsd },
+        requestCount: { increment: 1 },
+      },
+    });
+  } catch (err) {
+    console.warn(
+      "[intake] DB write failed, spend tracked in-memory:",
+      err instanceof Error ? err.message : err
+    );
+  }
 }
 
 export function buildIntakeSystemPrompt(): string {

@@ -9,7 +9,11 @@ export function getPrisma(): PrismaClient | null {
     return null;
   }
   if (!prisma) {
-    const adapter = new PrismaPg({ connectionString: env.databaseUrl });
+    const adapter = new PrismaPg({
+      connectionString: env.databaseUrl,
+      ssl:
+        env.nodeEnv === "production" ? { rejectUnauthorized: false } : undefined,
+    });
     prisma = new PrismaClient({ adapter });
   }
   return prisma;
