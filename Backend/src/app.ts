@@ -24,6 +24,14 @@ export function createApp() {
   );
   app.use(express.json({ limit: "64kb" }));
 
+  app.get("/", (_req, res) => {
+    res.json({
+      service: "TokenTrim by Meterline API",
+      status: "ok",
+      health: "/api/health",
+    });
+  });
+
   app.use("/api", healthRoutes);
   app.use("/api/intake", intakeRoutes);
   app.use("/api/reports", reportRoutes);
