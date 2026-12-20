@@ -1,0 +1,29 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Report {
+  slug         String   @id
+  email        String?
+  companyName  String?  @map("company_name")
+  role         String?
+  spendBand    String?  @map("spend_band")
+  alertOnly    Boolean  @default(false) @map("alert_only")
+  workloadJson Json     @map("workload_json")
+  reportJson   Json     @map("report_json")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("reports")
+}
+
+model LlmDailySpend {
+  spendDate    String @id @map("spend_date")
+  usdSpent     Float  @default(0) @map("usd_spent")
+  requestCount Int    @default(0) @map("request_count")
+
+  @@map("llm_daily_spend")
+}

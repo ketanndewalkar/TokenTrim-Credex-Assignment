@@ -1,7 +1,7 @@
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { ChatOllama } from "@langchain/ollama";
 import { env } from "../../config/env.js";
-import { getPool } from "../../config/db.js";
+import { getPrisma } from "../../config/db.js";
 import { MODEL_CATALOG } from "../../constants/models.js";
 import {
   llmIntakeOutputSchema,
@@ -26,36 +26,39 @@ function getTodayUtcKey(): string {
 }
 
 async function getDailySpendUsd(dateKey: string): Promise<number> {
-  const pool = getPool();
-  if (!pool) {
+  const prisma = getPrisma();
+  if (!prisma) {
     return inMemoryDailySpend.get(dateKey) ?? 0;
   }
-  const result = await pool.query<{ usd_spent: number }>(
-    "SELECT usd_spent FROM llm_daily_spend WHERE spend_date = $1",
-    [dateKey]
-  );
-  return result.rows[0]?.usd_spent ?? 0;
+  const row = await prisma.llmDailySpend.findUnique({
+    where: { spendDate: dateKey },
+    select: { usdSpent: true },
+  });
+  return row?.usdSpent ?? 0;
 }
 
 async function recordDailySpendUsd(
   dateKey: string,
   amountUsd: number
 ): Promise<void> {
-  const pool = getPool();
-  if (!pool) {
+  const prisma = getPrisma();
+  if (!prisma) {
     const current = inMemoryDailySpend.get(dateKey) ?? 0;
     inMemoryDailySpend.set(dateKey, current + amountUsd);
     return;
   }
-  await pool.query(
-    `INSERT INTO llm_daily_spend (spend_date, usd_spent, request_count)
-     VALUES ($1, $2, 1)
-     ON CONFLICT (spend_date)
-     DO UPDATE SET
-       usd_spent = llm_daily_spend.usd_spent + EXCLUDED.usd_spent,
-       request_count = llm_daily_spend.request_count + 1`,
-    [dateKey, amountUsd]
-  );
+  await prisma.llmDailySpend.upsert({
+    where: { spendDate: dateKey },
+    create: {
+      spendDate: dateKey,
+      usdSpent: amountUsd,
+      requestCount: 1,
+    },
+    update: {
+      usdSpent: { increment: amountUsd },
+      requestCount: { increment: 1 },
+    },
+  });
 }
 
 export function buildIntakeSystemPrompt(): string {

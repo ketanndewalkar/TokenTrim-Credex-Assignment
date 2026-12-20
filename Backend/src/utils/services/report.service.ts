@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { getPool } from "../../config/db.js";
+import type { Prisma } from "@prisma/client";
+import { getPrisma } from "../../config/db.js";
 import type {
   WorkloadCostReport,
   WorkloadLineInput,
@@ -74,29 +75,27 @@ export async function saveReport(params: {
     createdAt,
   };
 
-  const pool = getPool();
-  if (!pool) {
+  const prisma = getPrisma();
+  if (!prisma) {
     const store = await readLocalStore();
     store[slug] = record;
     await writeLocalStore(store);
     return record;
   }
 
-  await pool.query(
-    `INSERT INTO reports (slug, email, company_name, role, spend_band, alert_only, workload_json, report_json, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9)`,
-    [
+  await prisma.report.create({
+    data: {
       slug,
-      record.email ?? null,
-      record.companyName ?? null,
-      record.role ?? null,
-      record.spendBand ?? null,
-      record.alertOnly,
-      JSON.stringify(record.workload),
-      JSON.stringify(record.report),
-      createdAt,
-    ]
-  );
+      email: record.email ?? null,
+      companyName: record.companyName ?? null,
+      role: record.role ?? null,
+      spendBand: record.spendBand ?? null,
+      alertOnly: record.alertOnly,
+      workloadJson: record.workload as unknown as Prisma.InputJsonValue,
+      reportJson: record.report as unknown as Prisma.InputJsonValue,
+      createdAt: new Date(createdAt),
+    },
+  });
 
   return record;
 }
@@ -104,8 +103,8 @@ export async function saveReport(params: {
 export async function getPublicReportBySlug(
   slug: string
 ): Promise<PublicReportView | null> {
-  const pool = getPool();
-  if (!pool) {
+  const prisma = getPrisma();
+  if (!prisma) {
     const store = await readLocalStore();
     const found = store[slug];
     if (!found) return null;
@@ -118,25 +117,22 @@ export async function getPublicReportBySlug(
     };
   }
 
-  const result = await pool.query<{
-    slug: string;
-    workload_json: WorkloadLineInput[];
-    report_json: WorkloadCostReport;
-    created_at: Date;
-  }>(
-    `SELECT slug, workload_json, report_json, created_at
-     FROM reports
-     WHERE slug = $1`,
-    [slug]
-  );
+  const row = await prisma.report.findUnique({
+    where: { slug },
+    select: {
+      slug: true,
+      workloadJson: true,
+      reportJson: true,
+      createdAt: true,
+    },
+  });
 
-  const row = result.rows[0];
   if (!row) return null;
 
   return {
     slug: row.slug,
-    workload: row.workload_json,
-    report: row.report_json,
-    createdAt: new Date(row.created_at).toISOString(),
+    workload: row.workloadJson as unknown as WorkloadLineInput[],
+    report: row.reportJson as unknown as WorkloadCostReport,
+    createdAt: row.createdAt.toISOString(),
   };
 }

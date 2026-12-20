@@ -1,54 +1,29 @@
-import { Pool } from "pg";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@prisma/client";
 import { env } from "./env.js";
 
-let pool: Pool | null = null;
+let prisma: PrismaClient | null = null;
 
-export function getPool(): Pool | null {
+export function getPrisma(): PrismaClient | null {
   if (!env.databaseUrl) {
     return null;
   }
-  if (!pool) {
-    pool = new Pool({
-      connectionString: env.databaseUrl,
-      ssl:
-        env.nodeEnv === "production" ? { rejectUnauthorized: false } : undefined,
-      max: 10,
-      idleTimeoutMillis: 30000,
-    });
+  if (!prisma) {
+    const adapter = new PrismaPg({ connectionString: env.databaseUrl });
+    prisma = new PrismaClient({ adapter });
   }
-  return pool;
+  return prisma;
 }
 
 export async function initDatabase(): Promise<void> {
-  const pgPool = getPool();
-  if (!pgPool) {
+  const client = getPrisma();
+  if (!client) {
     console.log(
       "[db] DATABASE_URL not set — using local file-backed store (Backend/data/reports.json)"
     );
     return;
   }
 
-  await pgPool.query(`
-    CREATE TABLE IF NOT EXISTS reports (
-      slug TEXT PRIMARY KEY,
-      email TEXT,
-      company_name TEXT,
-      role TEXT,
-      spend_band TEXT,
-      alert_only BOOLEAN NOT NULL DEFAULT FALSE,
-      workload_json JSONB NOT NULL,
-      report_json JSONB NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-  `);
-
-  await pgPool.query(`
-    CREATE TABLE IF NOT EXISTS llm_daily_spend (
-      spend_date TEXT PRIMARY KEY,
-      usd_spent DOUBLE PRECISION NOT NULL DEFAULT 0,
-      request_count INTEGER NOT NULL DEFAULT 0
-    );
-  `);
-
-  console.log("[db] PostgreSQL schema verified");
+  await client.$connect();
+  console.log("[db] Prisma connected to PostgreSQL");
 }
