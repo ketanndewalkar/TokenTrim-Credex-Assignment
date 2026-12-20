@@ -1,0 +1,20 @@
+# Retrospective (`RETRO.md`)
+
+## 1. The hardest bug you hit, and how you found it
+During initial design of the cost engine, our caching and routing levers produced total monthly savings that exceeded the baseline monthly spend on workloads where a user selected `gpt-4o` with 80% repeated prefix and `"cheapest_that_works"` for classification. I suspected a unit-conversion bug between per-1M tokens and per-request counts, so I wrote an invariant test (`sum(levers) === totalMonthlySavings`). Running the test revealed the real culprit: caching savings were being computed on `gpt-4o`'s $2.50/1M input rate even after the downgrade lever had already replaced `gpt-4o` with `ministral-3b-latest` (which doesn't even support prompt caching). Fixing it required threading `effectiveModel` through the waterfall sequentially so caching and batching only operate on the post-downgrade model, and disabling routing whenever `effectiveModel.sizeTier === "small"`.
+
+## 2. A decision you reversed during the week, and what changed your mind
+I originally planned to use `puppeteer` or `@vercel/og` (Satori + WASM) on the backend to rasterize PNG Open Graph images for `/r/:slug`. After checking deployment memory limits on free-tier Node hosts (512 MB RAM on Render/Fly) and build complexity across Windows/Linux, I reversed that decision and built a zero-dependency deterministic SVG generator (`og.service.ts`) served with `Content-Type: image/svg+xml` and `Cache-Control: public, max-age=3600`. It renders in under 2 milliseconds, requires zero native binaries, and is trivial to upgrade to PNG via `@resvg/resvg-js` behind a CDN if needed at 10k reports/day.
+
+## 3. How your intake prompt evolved
+An early version of the system prompt hardcoded a static list of 8 model names and asked the LLM to "estimate monthly cost and suggest a cheaper model." When tested with `"We run a support bot on GPT-4-class models, about 40k chats a month, long system prompt"`, the LLM occasionally returned `"gpt-4-turbo"` (not in our catalog) or wrapped its JSON in ` ```json ` markdown fences, failing `JSON.parse`. I fixed both issues by: (a) dynamically injecting `MODEL_CATALOG` IDs into `buildIntakeSystemPrompt()`, (b) explicitly instructing the LLM to *only* extract structured fields and never compute costs, (c) adding `inferredFields` so users see which numbers were guessed, and (d) stripping markdown fences before `JSON.parse` + Zod validation.
+
+## 4. How you used AI coding tools
+I used an AI coding assistant to scaffold the TypeScript Express/React boilerplate, generate the initial Vitest test cases, and draft the Tailwind component layouts. I did **not** trust it with the financial waterfall math, provider pricing numbers, or Zod schema boundaries—every price in `models.ts` was cross-checked against official provider pricing pages (`PRICING_SOURCES.md`), and every lever formula was verified by hand. One concrete error I caught: the assistant initially suggested a `globals@^25.14.0` dependency in `Frontend/package.json` (which does not exist on npm) and initially computed batch discounts before subtracting prompt caching savings; both were caught during `npm install` and unit-test review.
+
+## 5. Self-rating (1 to 10)
+- **Discipline (8/10):** Kept a clear build log and modularized the codebase from day one, though final deployment and real customer interviews still need completion across the remaining days.
+- **Code quality (9/10):** Clean separation of concerns (`engine/`, `services/`, `controllers/`, `middlewares/`), strict TypeScript, and zero `any` types on the main path.
+- **Design sense (8/10):** High-contrast dark-slate UI with clear visual hierarchy, `Inferred` badges for AI transparency, and honest conditional CTAs.
+- **Problem-solving (9/10):** Solved the lever double-counting problem with a strict sequential waterfall and a zero-config Postgres/local-JSON persistence layer.
+- **Product thinking (9/10):** Designed the public `/r/:slug` report and OG card specifically as a Slack/X growth loop without gating results behind login.
