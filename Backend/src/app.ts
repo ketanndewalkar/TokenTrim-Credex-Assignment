@@ -16,12 +16,35 @@ export function createApp() {
       crossOriginResourcePolicy: { policy: "cross-origin" },
     })
   );
-  app.use(
-    cors({
-      origin: env.corsOrigin.split(",").map((s) => s.trim()),
-      credentials: false,
-    })
+  const allowedOrigins = new Set(
+    [env.corsOrigin, env.publicAppUrl]
+      .flatMap((val) => val.split(","))
+      .map((s) => s.trim().replace(/\/+$/, ""))
+      .filter(Boolean)
   );
+
+  const corsOptions: cors.CorsOptions = {
+    origin(requestOrigin, callback) {
+      // Allow non-browser requests (curl, Render health checks, server-to-server)
+      if (!requestOrigin) {
+        callback(null, true);
+        return;
+      }
+      const normalized = requestOrigin.trim().replace(/\/+$/, "");
+      if (allowedOrigins.has("*") || allowedOrigins.has(normalized)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`CORS blocked for origin: ${requestOrigin}`));
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: false,
+    optionsSuccessStatus: 204,
+  };
+
+  app.use(cors(corsOptions));
+  app.options("*", cors(corsOptions));
   app.use(express.json({ limit: "64kb" }));
 
   app.get("/", (_req, res) => {

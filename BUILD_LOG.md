@@ -2,42 +2,42 @@
 
 ## Day 1 — 2026-12-15
 **Hours worked:** 5
-**Shipped today:** Scaffolded `Backend/` (Express + TypeScript + Zod + Vitest) and `Frontend/` (React 19 + Vite + Tailwind v4 + Zustand) following my `Orbit Ai` layout. Researched and compiled the 6-provider, 18-model pricing catalog (`models.ts`, `PRICING_SOURCES.md`) and benchmark-backed task quality tiers (`modelTiers.ts`, `MODEL_TIERS.md`).
-**Learned:** Protecting `code_generation` and `agentic` tasks with a Rank 2 minimum quality floor prevents recommending tiny models that fail multi-step tool calling.
-**Stuck on:** `npm install` initially failed on `Frontend` due to a `globals` version typo (`^25.14.0` instead of `^15.14.0`); fixed and verified clean install.
-**Tomorrow:** Implement the deterministic sequential cost engine, Express API routes, report persistence, and unit tests.
+**Shipped today:** Set up the repo with `Backend/` and `Frontend/` folders like my Orbit Ai project, configured TypeScript, ESLint, Vitest, Vite, and Tailwind. Put together the 6-provider model pricing list (18 models) in `models.ts` and logged every pricing page URL in `PRICING_SOURCES.md`.
+**Learned:** Adding `cacheSupport`, cache read/write rates, and `batchDiscount` directly into each model object early makes the cost math much cleaner later.
+**Stuck on:** `npm install` failed on Frontend at first because I put `globals@^25.14.0` instead of `^15.14.0`. Fixed the version and it installed fine.
+**Tomorrow:** Map out quality tiers per task, add the Express error/response helpers and Zod schemas, and write the cost engine.
 
 ## Day 2 — 2026-12-16
 **Hours worked:** 6
-**Shipped today:** Built `costEngine.ts` with a strict sequential waterfall (`downgrade → caching → batch → routing → Meterline 20%`). Added Express routes, per-IP rate limiters, PostgreSQL + local JSON fallback store (`report.service.ts`), Resend email service, dynamic 1200×630 SVG Open Graph generator (`og.service.ts`), and 11 passing Vitest tests (`TESTS.md`).
-**Learned:** Sequential lever application is essential—calculating caching on a model you just recommended replacing inflates savings and destroys user trust.
-**Stuck on:** Caught an edge case where caching savings were non-zero after downgrading to `ministral-3b-latest`; fixed by threading `effectiveModel` through the waterfall.
-**Tomorrow:** Implement plain-English AI intake using LangChain + local Ollama (`qwen3.5:4b`) and start building the Frontend workload builder.
+**Shipped today:** Built `modelTiers.ts` + `MODEL_TIERS.md`, shared `ApiError`/`ApiResponse`/`asyncHandler` helpers, and the Zod validation schemas. Wrote `costEngine.ts` to apply downgrade, caching, batching, routing, and Meterline's 20% discount in order, plus basic Express setup and IP rate limiters.
+**Learned:** If you calculate prompt caching on the old model after recommending a downgrade, the savings numbers get inflated and don't make sense. Running them one after another fixes that.
+**Stuck on:** Had a bug where caching savings still showed up after downgrading to `ministral-3b-latest` (which doesn't support caching). Fixed it by passing `effectiveModel` into the caching step.
+**Tomorrow:** Work on saving reports, sending emails, generating OG preview images, plain-English intake, and unit tests.
 
 ## Day 3 — 2026-12-17
-**Hours worked:** 5.5
-**Shipped today:** Integrated LangChain (`@langchain/ollama`) with local `qwen3.5:4b` (plus OpenAI-compatible remote fallback with a $5/day spend cap) in `intake.service.ts`. Built the Zustand persistent store (`workloadStore.ts`), Axios API client, `PlainEnglishIntake`, and `WorkloadBuilder` with `Inferred` field badges.
-**Learned:** Local 4B models occasionally emit `"gpt-4"` aliases or `<think>` tags; adding `MODEL_ALIASES` and tag stripping before Zod validation made extraction reliable.
-**Stuck on:** Initial 15s timeout was too tight for cold-loading `qwen3.5:4b`; bumped `LLM_TIMEOUT_MS` and Axios timeout to 45s.
-**Tomorrow:** Build the results dashboard, lever chart, top-3 model comparison table, shareable `/r/:slug` page, and hero conveyor animation.
+**Hours worked:** 6.5
+**Shipped today:** Added report saving (PostgreSQL + local JSON fallback), Resend emails, and dynamic SVG OG cards (`/api/reports/:slug/og`). Hooked up plain-English intake using LangChain and my local Ollama `qwen3.5:4b` model with a $5/day cap and manual fallback, wired all Express routes, and wrote 11 Vitest unit tests.
+**Learned:** Small local models like `qwen3.5:4b` sometimes return `"gpt-4"` instead of `"gpt-4o"` or include `<think>` tags, so I added a quick alias map and tag cleanup before running Zod validation.
+**Stuck on:** 15s timeout wasn't enough when Ollama loaded `qwen3.5:4b` cold, so I bumped the timeout to 45s.
+**Tomorrow:** Start on the React frontend: types, Axios client, Zustand store with `localStorage`, and the intake + workload builder forms.
 
 ## Day 4 — 2026-12-18
-**Hours worked:** 6.5
-**Shipped today:** Shipped `ResultsDashboard`, `LeverChart`, `ModelComparisonTable`, `LeadCaptureModal`, `PublicReportPage`, and `FaqSection`. Redesigned the UI with a dark `#06080A` full-viewport hero, 3 auto-cycling interactive indicator buttons, a left-to-right conveyor-belt processor animation, crimson CTAs, and clean white editorial sections.
-**Learned:** Keeping the public `/r/:slug` view strictly stripped of email and company name makes engineers comfortable sharing cost reports in team Slack channels.
-**Stuck on:** None—all TypeScript checks, ESLint, and Vite production builds passed cleanly.
-**Tomorrow:** Set up GitHub Actions CI and write architecture, GTM, unit economics, landing copy, and metrics documentation.
+**Hours worked:** 6
+**Shipped today:** Added Frontend types, model list, Axios API wrapper, and Zustand `persist` store so refreshing the page doesn't wipe inputs. Built the plain-English intake box, multi-line workload builder (with `Inferred` badges), results dashboard, lever bar chart, and top-3 model comparison table.
+**Learned:** Splitting `POST /api/reports/analyze` from `POST /api/reports` lets users see their full cost breakdown right away without being forced to enter an email first.
+**Stuck on:** ESLint flagged two unused `_i` variables when stripping `inferredFields` before API calls. Cleaned that up with a small `sanitizeLines` helper.
+**Tomorrow:** Add the lead capture modal, FAQ, public `/r/:slug` page, polish the hero UI/animation, and add GitHub Actions CI.
 
 ## Day 5 — 2026-12-19
-**Hours worked:** 4
-**Shipped today:** Added `.github/workflows/ci.yml` to run lint, type-check, tests, and builds on every push to `main`. Wrote `ARCHITECTURE.md`, `GTM.md`, `UNIT_ECONOMICS.md`, `LANDING_COPY.md`, and `METRICS.md`.
-**Learned:** Modeling the funnel (`report → call → paying customer`) showed that TokenTrim pays for its worst-case $150/month LLM cap with a single converted Meterline customer.
-**Stuck on:** None.
-**Tomorrow:** Finalize `README.md`, `RETRO.md`, and customer interview notes, and verify deployment.
+**Hours worked:** 5.5
+**Shipped today:** Built the lead capture modal, FAQ section, `HomePage`, and public `PublicReportPage` (`/r/:slug`). Updated the navbar and full-screen dark hero with 3 clickable indicator buttons and a left-to-right conveyor animation. Added `.github/workflows/ci.yml` so lint, typecheck, tests, and build run on every push to `main`.
+**Learned:** Selecting only `slug`, `workloadJson`, `reportJson`, and `createdAt` in `getPublicReportBySlug()` keeps emails and company names completely out of public report URLs.
+**Stuck on:** Nothing major today, all builds and checks passed.
+**Tomorrow:** Finish the markdown docs (`ARCHITECTURE.md`, `GTM.md`, `UNIT_ECONOMICS.md`, `RETRO.md`, `README.md`), switch default cloud LLM intake to Google AI Studio, and get Render deployment working.
 
 ## Day 6 — 2026-12-20
-**Hours worked:** 3
-**Shipped today:** Finalized `README.md`, `RETRO.md`, `PROMPTS.md`, `BUILD_LOG.md`, and `CUSTOMER_CONVERSATIONS.md` template, and verified all 11 tests and CI checks pass on `main`.
-**Learned:** Keeping AI strictly out of the cost math while using it only for plain-English intake made the entire system predictable, testable, and easy to explain.
-**Stuck on:** None.
-**Tomorrow:** Submit Round 1 deliverables.
+**Hours worked:** 5.5
+**Shipped today:** Finished all remaining docs (`ARCHITECTURE.md`, `GTM.md`, `UNIT_ECONOMICS.md`, `LANDING_COPY.md`, `METRICS.md`, `RETRO.md`, `README.md`, `CUSTOMER_CONVERSATIONS.md`). Added Google AI Studio (`gemini-3.5-flash-lite`) support, `render.yaml`, Prisma schema updates for Supabase, and an IPv4 DNS + in-memory spend-cap fallback for Render.
+**Learned:** Supabase's direct `db.*.supabase.co` host resolves to IPv6, which threw `ENETUNREACH` on Render. Setting `dns.setDefaultResultOrder("ipv4first")` and catching DB errors in the spend-cap helper keeps the intake endpoint from crashing.
+**Stuck on:** `gemini-3.8-flash` gave 503s and `gemini-2.5-flash` gave 404 on my AI Studio key, so I tested the other flash models from CLI and switched to `gemini-3.5-flash-lite` (worked in ~1.1s).
+**Tomorrow:** Do 3 real customer interviews for `CUSTOMER_CONVERSATIONS.md`, add the live Render URL + screenshots to `README.md`, and submit.
