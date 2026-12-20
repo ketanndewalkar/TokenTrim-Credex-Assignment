@@ -2,28 +2,35 @@
 
 **TokenTrim** is a free, zero-login LLM cost optimizer built for engineering leads and founders whose API bills keep climbing without time to benchmark cheaper alternatives. Visitors describe their workload in plain English (or enter numbers manually) and get an instant, deterministic breakdown across model downgrades, prompt caching, 24-hour batching, request routing, and Meterline committed capacity.
 
-- **Live Deployed URL:** `[ADD_DEPLOYED_URL_HERE]`
-- **Demo Video:** `[ADD_DEMO_VIDEO_LINK_HERE]`
+- **Live Deployed URL:** `https://tokentrim-credex-assignment-1.onrender.com`
+- **Demo Video:** `https://drive.google.com/file/d/1V7Tdb8wujDgIzUderncKqOkK3ijBIvcz/view?usp=sharing`
 
 ## Screenshots
 
-> Add 3+ screenshots of the deployed app before submitting:
-> 1. `docs/screenshots/01-intake.png` — Plain-English intake & multi-line workload builder
-> 2. `docs/screenshots/02-results.png` — Cost breakdown, lever chart, and top-3 model comparison
-> 3. `docs/screenshots/03-public-report.png` — Shareable `/r/:slug` report & dynamic OG card
+### 1. Plain-English Intake & Workload Builder (with `Inferred` badges)
+![Plain-English Intake and Workload Builder](docs/screenshots/01-intake.png)
+
+### 2. Cost Breakdown, Optimization Lever Chart & Top-3 Model Comparison
+![Cost Breakdown and Lever Chart](docs/screenshots/02-results.png)
+
+### 3. Anonymized Shareable Public Report (`/r/:slug`)
+![Anonymized Shareable Public Report](docs/screenshots/03-public-report.png)
 
 ## Quick Start
 
 ### 1. Install dependencies
+
 ```bash
 npm --prefix Backend install
 npm --prefix Frontend install
 ```
 
 ### 2. Configure environment variables
+
 Copy `.env.example` to `.env` in both `Backend/` and `Frontend/`:
 
 **Backend (`Backend/.env`):**
+
 - `PORT` — API server port (default `4000`)
 - `CORS_ORIGIN` — Allowed frontend origin (default `http://localhost:5173`)
 - `PUBLIC_APP_URL` — Base URL used in emailed report links
@@ -35,9 +42,11 @@ Copy `.env.example` to `.env` in both `Backend/` and `Frontend/`:
 - `RESEND_API_KEY` — Optional Resend key for transactional report emails
 
 **Frontend (`Frontend/.env`):**
+
 - `VITE_API_BASE_URL` — Backend API base URL (default `http://localhost:4000/api`)
 
 ### 3. Run locally
+
 ```bash
 # Terminal 1 — Backend
 npm run dev:backend
@@ -47,12 +56,14 @@ npm run dev:frontend
 ```
 
 ### 4. Verify & Deploy
+
 ```bash
 npm run lint
 npm run typecheck
 npm run test
 npm run build
 ```
+
 Deploy `Backend/` to Render/Fly.io/Railway with `DATABASE_URL` and `Frontend/` to Vercel/Cloudflare Pages with `VITE_API_BASE_URL` pointing to your backend.
 
 ## Decisions (5 Trade-offs)
